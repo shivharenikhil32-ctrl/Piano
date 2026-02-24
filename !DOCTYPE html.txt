@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Synthwave Piano Playground</title>
+  <style>
+    :root{
+      --bg: #0b1020;
+      --bg2: #0a0e1a;
+      --neon: #7df9ff;
+      --pink: #ff6bd6;
+      --pv: #2d2a4f;
+      --key: #111;
+      --white: #fff;
+      --shadow: rgba(0,0,0,.35);
+    }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: radial-gradient(1200px circle at 20% -10%, rgba(125,249,255,.15), transparent 40%),
+                  radial-gradient(900px circle at 100% 0%, rgba(255,107,214,.15), transparent 40%),
+                  linear-gradient(#0b0e1a, #0b0e1a 60%, #090b16);
+      color: #e9e9ff;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      overflow: hidden;
+    }
+
+    .wrapper {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      height: 100%;
+      width: 100%;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: linear-gradient(to bottom, rgba(11,16,32,.95), rgba(11,16,32,.75) 70%, rgba(11,16,32,0));
+      backdrop-filter: blur(2px);
+      border-bottom: 1px solid rgba(255,255,255,.07);
+    }
+
+    .logo {
+      display: inline-flex; gap: 8px; align-items: center;
+      font-weight: 700; letter-spacing: .5px;
+    }
+    .logo .neon {
+      width: 20px; height: 20px; border-radius: 50%;
+      background: conic-gradient(from 180deg at 50% 50%, #7df9ff, #ff6bd6, #7df9ff);
+      filter: saturate(1.2);
+      box-shadow: 0 0 12px #7df9ff;
+    }
+    .controls { display:flex; gap:8px; align-items:center; }
+
+    .neon-bar {
+      height: 3px; width: 120px; border-radius: 2px;
+      background: linear-gradient(90deg, #7df9ff, #ff6bd6, #7df9ff);
+      box-shadow: 0 0 8px #7df9ff;
+    }
+
+    main {
+      display: grid;
+      place-items: center;
+      padding: 12px;
+      width: 100%;
+    }
+
+    /* PIANO UI */
+    .piano {
+      width: min(96vw, 1100px);
+      height: calc(min(48vh, 320px));
+      display: grid;
+      grid-template-columns: repeat(14, 1fr);
+      align-items: end;
+      gap: 2px;
+      --whiteW: 1;
+      position: relative;
+      user-select: none;
+      touch-action: none;
+    }
+
+    /* White keys (behind) */
+    .white {
+      height: 100%;
+      background: linear-gradient(#fff, #ddd);
+      border: 1px solid #bbb;
+      border-bottom: 6px solid #999;
+      border-radius: 6px 6px 0 0;
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      color: #333;
+      box-shadow: inset 0 -6px 8px rgba(0,0,0,.04);
+    }
+
+    .white.active {
+      background: linear-gradient(#ffd, #fff0f0);
+      box-shadow: inset 0 -6px 12px rgba(255,0,150,.25);
+    }
+
+    .white label {
+      position: absolute;
+      bottom: 6px;
+      font-size: 10px;
+      color: #666;
+      user-select: none;
+    }
+
+    /* Black keys (on top) */
+    .black {
+      height: 60%;
+      width: calc(0.6 * var(--whiteW) * 1fr);
+      background: linear-gradient(#111, #000);
+      position: absolute;
+      top: 0;
+      border: 1px solid #333;
+      border-radius: 4px;
+      z-index: 2;
+      color: #fff;
+      display: flex; align-items: flex-end; justify-content: center;
+      box-shadow: 0 6px 10px rgba(0,0,0,.6);
+    }
+    .black.active {
+      background: linear-gradient(#333, #111);
+      box-shadow: inset 0 0 8px rgba(255,255,255,.25);
+    }
+
+    /* Visual glow for "synthwave" vibe */
+    .glow {
+      position: absolute; inset: -8px;
+      pointer-events: none;
+      border-radius: 8px;
+      background: radial-gradient(circle at 50% 0%, rgba(125,249,255,.25), transparent 40%),
+                  radial-gradient(circle at 50% 100%, rgba(255,107,214,.25), transparent 40%);
+      filter: blur(2px);
+      mix-blend-mode: screen;
+      z-index: 0;
+    }
+
+    /* Layout helpers for responsive count of keys per row */
+    @media (min-width: 1200px) {
+      .piano { grid-template-columns: repeat(14, 1fr); height: 360px; }
+    }
+
+    @media (max-width: 700px) {
+      .piano { height: 58vw; grid-template-columns: repeat(14, 1fr); }
+      .black { width: 0.8rem; height: 46%; }
+    }
+
+    /* Keyboard hints */
+    .hint {
+      position: absolute;
+      bottom: 8px;
+      left: 50%; transform: translateX(-50%);
+      font-size: 12px;
+      color: rgba(255,255,255,.75);
+      background: rgba(0,0,0,.25);
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.2);
+      backdrop-filter: blur(2px);
+    }
+
+    /* Tiny helpers to show which keys map to which notes */
+    .note-label {
+      font-size: 9px;
+      color: #444;
+    }
+
+    /* Accessibility: focus ring for keyboard nav */
+    button:focus-visible {
+      outline: 2px solid #7df9ff;
+      outline-offset: 2px;
+    }
+
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <header>
+      <div class="logo" aria-label="Synthwave Piano">
+        <span class="neon" aria-hidden="true"></span>
+        <span>Synthwave Piano</span>
+      </div>
+      <div class="controls">
+        <button id="octaveUp" aria-label="Increase Octave">Octave +</button>
+        <button id="octaveDown" aria-label="Decrease Octave">Octave −</button>
+        <button id="mute" aria-label="Mute/Unmute">Mute</button>
+      </div>
+    </header>
+
+    <main>
+      <div class="piano" id="piano" aria-label="Touch piano" role="group">
+        <div class="glow" aria-hidden="true"></div>
+        <!-- White and black keys will be generated by JS -->
+      </div>
+      <div class="hint" id="hint" aria-live="polite" style="display:none;">
+        Touch or drag on white/black keys. Use numbers 1-7 for white keys, Q2-W2 for black keys as vocal hints (example mapping).
+      </div>
+    </main>
+
+    <footer style="text-align:center; padding:12px; opacity:.6;">
+      Built with Web Audio API • Touch-enabled • Neon visuals
+    </footer>
+  </div>
+
+  <script>
+    // Basic synth with Web Audio API
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+
+    // Global state
+    let isMuted = false;
+    let octave = 4; // starting octave
+    const keys = []; // will hold key objects
+
+    // Simple note frequency helper (A4 = 440 Hz)
+    const noteFrequencies = {
+      // C4 to B5 basic mapping; we will shift with octave
+      'C': 261.63,
+      'C#': 277.18,
+      'D': 293.66,
+      'D#': 311.13,
+      'E': 329.63,
+      'F': 349.23,
+      'F#': 369.99,
+      'G': 392.00,
+      'G#': 415.30,
+      'A': 440.00,
+      'A#': 466.16,
+      'B': 493.88
+    };
+
+    // Build a two-octave-ish keyboard (C4 to B5)
+    // We'll render 14 white keys so it spans roughly 2 octaves
+    // White key order with corresponding black keys offsets
+    const whiteNotes = ['C','D','E','F','G','A','B'];
+    const blackNotesPattern = ['C#','D#', '', 'F#','G#','A#','']; // '' means no black between E-F and B-C
+
+    // Create piano keys programmatically
+    const pianoEl = document.getElementById('piano');
+    const totalWhite = 14; // show 14 whites across width
+    // We'll generate 14 white keys; for simplicity map black keys on top
+    function freqFor(note, oct) {
+      // note like 'C', 'C#', etc
+      const base = noteFrequencies[note];
+      // Determine octave offset: C4 is ~261.63; we adjust using octave parameter
+      // We'll treat "oct" as MIDI-like 0-based; but simpler: set base for C in given octave
+      // We'll approximate: C in octave n has frequency base * 2^(n-4)
+      const octaveShift = Math.pow(2, oct - 4);
+      return base * octaveShift;
+    }
+
+    // Active voices map: noteKey -> {osc, gain, freq}
+    const activeVoices = new Map();
+
+    // Create a single "voice" by creating oscillator when pressed
+    function noteOn(noteName, octaveValue, velocity = 1) {
+      if (isMuted) return;
+      const freq = freqFor(noteName, octaveValue);
+      if (activeVoices.has(noteName + octaveValue)) return; // already playing
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      gain.gain.value = 0;
+      osc.connect(gain).connect(ctx.destination);
+
+      // Simple envelope
+      const now = ctx.currentTime;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.linearRampToValueAtTime(velocity, now + 0.01);
+
+      osc.start(now);
+      activeVoices.set(noteName + octaveValue, { osc, gain, freq });
+    }
+
+    function noteOff(noteName, octaveValue) {
+      const key = noteName + octaveValue;
+      const voice = activeVoices.get(key);
+      if (!voice) return;
+      const now = ctx.currentTime;
+      // release
+      voice.gain.gain.cancelScheduledValues(now);
+      voice.gain.gain.linearRampToValueAtTime(0.0001, now + 0.2);
+      voice.osc.stop(now + 0.25);
+      // cleanup after a short delay
+      setTimeout(() => {
+        voice.osc.disconnect();
+        voice.gain.disconnect();
+        activeVoices.delete(key);
+      }, 300);
+    }
+
+    // Build keys UI: 14 white keys with top black keys
+    function createPianoUI() {
+      // We'll create in DOM: white keys as a row; black keys positioned on top
+      pokerize();
+    }
+
+    // Simple DOM builder without external dependencies
+    function pokerize() {
+      // White keys container
+      const whitesRow = document.createElement('div');
+      whitesRow.style.display = 'grid';
+      whitesRow.style.gridTemplateColumns = `repeat(${totalWhite}, 1fr)`;
+      whitesRow.style.height = '100%';
+      whitesRow.style.position = 'relative';
+      whitesRow.style.zIndex = '1';
+      whitesRow.style.gap = '2px';
+
+      // Build white keys
+      const whiteNotesLocal = [];
+      const octShiftFrom = octave; // starting octave
+      for (let i = 0; i < totalWhite; i++) {
+        const wKey = document.createElement('div');
+        wKey.className = 'white';
+        // determine note: cycle through C D E F G A B
+        const noteIndex = i % whiteNotes.length;
+        const baseNote = whiteNotes[noteIndex];
+        const noteName = baseNote;
+        const keyLabel = noteName;
+        wKey.dataset.note = noteName;
+        wKey.dataset.oct = octShiftFrom; // simple mapping
+        wKey.style.cursor = 'pointer';
+        wKey.style.userSelect = 'none';
+        wKey.style.borderRadius = '6px 6px 0 0';
+        wKey.style.position = 'relative';
+        // label
+        const label = document.createElement('span');
+        label.textContent = keyLabel;
+        label.style.fontSize = '10px';
+        label.style.opacity = '.7';
+        label.style.userSelect = 'none';
+        wKey.appendChild(label);
+        whitesRow.appendChild(wKey);
+
+        // event handlers
+        wKey.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          // map to actual octave: keep consistent by using index to choose an octave
+          const n = wKey.dataset.note;
+          noteOn(n, octave);
+        });
+        wKey.addEventListener('pointerup', (e) => {
+          e.preventDefault();
+          const n = wKey.dataset.note;
+          noteOff(n, octave);
+        });
+        wKey.addEventListener('pointercancel', (e) => {
+          const n = wKey.dataset.note;
+          noteOff(n, octave);
+        });
+        wKey.addEventListener('mouseleave', (e) => {
+          const n = wKey.dataset.note;
+          // if mouse leaves while pressed, still stop
+          noteOff(n, octave);
+        });
+      }
+
+      // Overlay black keys on top using absolute positions
+      // We'll create a simplified black-key layer aligned with whites
+      const blacksLayer = document.createElement('div');
+      blacksLayer.style.position = 'absolute';
+      blacksLayer.style.left = '0';
+      blacksLayer.style.top = '0';
+      blacksLayer.style.right = '0';
+      blacksLayer.style.bottom = '0';
+      blacksLayer.style.pointerEvents = 'none';
+      blacksLayer.style.zIndex = '3';
+
+      // Determine black keys by pattern: between C-D, D-E, F-G, G-A, A-B
+      const blackNotes = ['C#','D#','F#','G#','A#'];
+      for (let i = 0; i < totalWhite; i++) {
+        // between Ws i and i+1: only some have black keys
+        const between = i % 7; // approximate
+        const hasBlack = blackNotes[(i % blackNotes.length)] !== '';
+        if (['C','D','F','G','A'].includes(whiteNotes[i % whiteNotes.length])) {
+          // create black key if in a place with a black between this white and next
+          const name = blackNotes[(i % blackNotes.length)];
+          if (name) {
+            // position: approximate
+            const b = document.createElement('div');
+            b.className = 'black';
+            b.style.width = '60%';
+            b.style.height = '62%';
+            b.style.left = (i / totalWhite) * 100 + '%';
+            b.style.marginLeft = '2px';
+            b.style.right = 'auto';
+            b.style.zIndex = '4';
+            b.style.top = '0';
+            b.style.transform = 'translateX( -50% )';
+            b.dataset.note = name;
+            b.style.pointerEvents = 'auto';
+            // label
+            const lbl = document.createElement('span');
+            lbl.textContent = name;
+            lbl.style.fontSize = '9px';
+            lbl.style.opacity = '.8';
+            b.appendChild(lbl);
+            // events
+            b.addEventListener('pointerdown', (e) => {
+              e.preventDefault();
+              noteOn(name, octave);
+            });
+            b.addEventListener('pointerup', (e) => {
+              e.preventDefault();
+              noteOff(name, octave);
+            });
+            b.addEventListener('pointercancel', (e) => {
+              noteOff(name, octave);
+            });
+            blacksLayer.appendChild(b);
+          }
+        }
+      }
+
+      // Clear and mount
+      while (pianoEl.firstChild) pianoEl.removeChild(pianoEl.firstChild);
+      pianoEl.style.position = 'relative';
+      pianoEl.appendChild(whitesRow);
+      pianoEl.appendChild(blacksLayer);
+      pianoEl.appendChild(document.createElement('div')); // spacer
+    }
+
+    // Keyboard mapping (optional, for quick testing)
+    // Simple mapping: white keys C D E F G A B across middle octave; map to 1-7 keys
+    const intKeyMap = {
+      // numbers map to white keys
+      '1':'C', '2':'D', '3':'E', '4':'F', '5':'G', '6':'A', '7':'B'
+    };
+
+    window.addEventListener('keydown', (e) => {
+      // octave tweak
+      if (e.key === 'ArrowUp') { octaveUp(); }
+      if (e.key === 'ArrowDown') { octaveDown(); }
+      // number keys for white keys
+      if (e.key >= '1' && e.key <= '7') {
+        const n = intKeyMap[e.key];
+        if (n) noteOn(n, octave);
+      }
+      if (e.key.toLowerCase() === 'm') {
+        toggleMute();
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.key >= '1' && e.key <= '7') {
+        const n = intKeyMap[e.key];
+        if (n) noteOff(n, octave);
+      }
+    });
+
+    function octaveUp() { octave = Math.min(7, octave + 1); refreshHints(); }
+    function octaveDown() { octave = Math.max(2, octave - 1); refreshHints(); }
+
+    function refreshHints() {
+      const hint = document.getElementById('hint');
+      hint.style.display = 'block';
+      hint.textContent = `Octave: ${octave}. Press 1-7 for white keys C-D-E-F-G-A-B. Arrow Up/Down to change octave.`;
+    }
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      const btn = document.getElementById('mute');
+      btn.textContent = isMuted ? 'Unmute' : 'Mute';
+      // stop all voices when muting
+      if (isMuted) {
+        for (let [k, v] of activeVoices) {
+          v.gain.gain.value = 0;
+          v.osc.stop();
+        }
+        activeVoices.clear();
+      }
+    }
+
+    // Initialize UI
+    createPianoUI();
+  </script>
+</body>
+</html>
